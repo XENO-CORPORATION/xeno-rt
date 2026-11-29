@@ -243,7 +243,8 @@ impl UsageInfo {
             prompt_tokens,
             completion_tokens,
             total_tokens: prompt_tokens + completion_tokens,
-            prompt_tokens_details: (cached_tokens > 0).then_some(PromptTokensDetails { cached_tokens }),
+            prompt_tokens_details: (cached_tokens > 0)
+                .then_some(PromptTokensDetails { cached_tokens }),
         }
     }
 }
@@ -2623,9 +2624,14 @@ mod tests {
         assert!(cold.get("prompt_tokens_details").is_none());
         let warm = serde_json::to_value(UsageInfo::new(100, 20, 64)).unwrap();
         assert_eq!(warm["prompt_tokens_details"]["cached_tokens"], 64);
-        let stream_warm = text_stream_usage_payload("id", "chat.completion.chunk", 1, "m", 100, 20, 64).unwrap();
-        assert_eq!(stream_warm["usage"]["prompt_tokens_details"]["cached_tokens"], 64);
-        let stream_cold = text_stream_usage_payload("id", "chat.completion.chunk", 1, "m", 100, 20, 0).unwrap();
+        let stream_warm =
+            text_stream_usage_payload("id", "chat.completion.chunk", 1, "m", 100, 20, 64).unwrap();
+        assert_eq!(
+            stream_warm["usage"]["prompt_tokens_details"]["cached_tokens"],
+            64
+        );
+        let stream_cold =
+            text_stream_usage_payload("id", "chat.completion.chunk", 1, "m", 100, 20, 0).unwrap();
         assert!(stream_cold["usage"].get("prompt_tokens_details").is_none());
     }
 
