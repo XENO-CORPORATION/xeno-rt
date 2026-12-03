@@ -9,6 +9,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `xrt-runtime` `Session::cached_prefix_tokens()` and `xrt-server` OpenAI-compatible responses (chat/completions, streaming and non-streaming) now report `usage.prompt_tokens_details.cached_tokens` whenever KV prefix cache reuse hits.
 - Added Parakeet TDT dictation to `POST /v1/audio/transcriptions`:
   `parakeet-tdt-0.6b-v3` recognises 25 languages automatically and
   `parakeet-tdt-110m-en` is a small English model. On the admission corpus both

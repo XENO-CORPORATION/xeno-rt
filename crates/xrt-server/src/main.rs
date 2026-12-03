@@ -224,10 +224,29 @@ struct ChatToolFunction {
 }
 
 #[derive(Serialize)]
+struct PromptTokensDetails {
+    cached_tokens: usize,
+}
+
+#[derive(Serialize)]
 struct UsageInfo {
     prompt_tokens: usize,
     completion_tokens: usize,
     total_tokens: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    prompt_tokens_details: Option<PromptTokensDetails>,
+}
+
+impl UsageInfo {
+    fn new(prompt_tokens: usize, completion_tokens: usize, cached_tokens: usize) -> Self {
+        Self {
+            prompt_tokens,
+            completion_tokens,
+            total_tokens: prompt_tokens + completion_tokens,
+            prompt_tokens_details: (cached_tokens > 0)
+                .then_some(PromptTokensDetails { cached_tokens }),
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -1318,13 +1337,21 @@ fn text_stream_usage_payload(
     model: &str,
     prompt_tokens: usize,
     completion_tokens: usize,
+    cached_tokens: usize,
 ) -> Option<serde_json::Value> {
     let total_tokens = prompt_tokens.checked_add(completion_tokens)?;
+    let mut usage = serde_json::json!({
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": total_tokens,
+    });
+    if cached_tokens > 0 {
+        usage["prompt_tokens_details"] = serde_json::json!({ "cached_tokens": cached_tokens });
+    }
     Some(serde_json::json!({
         "id": id, "object": object, "created": created, "model": model,
         "choices": [],
-        "usage": { "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
-            "total_tokens": total_tokens },
+        "usage": usage,
     }))
 }
 
@@ -1347,13 +1374,13 @@ async fn completion_once(
     let permit = acquire_inference_permit(&state).await?;
     let generate_runtime = runtime.clone();
     let scheduler = state.scheduler.clone();
-    let (text, completion_tokens) = task::spawn_blocking(move || {
+    let (text, completion_tokens, cached_tokens) = task::spawn_blocking(move || {
         let _permit = permit;
         let mut session = generate_runtime.new_session();
         let mut text = String::new();
         session
             .generate_stream_scheduled(&generate, &scheduler, |piece| text.push_str(piece))
-            .map(|generated| (text, generated))
+            .map(|generated| (text, generated, session.cached_prefix_tokens()))
     })
     .await
     .map_err(internal_error)?
@@ -1372,11 +1399,7 @@ async fn completion_once(
             index: 0,
             finish_reason: "stop",
         }],
-        usage: UsageInfo {
-            prompt_tokens,
-            completion_tokens,
-            total_tokens: prompt_tokens + completion_tokens,
-        },
+        usage: UsageInfo::new(prompt_tokens, completion_tokens, cached_tokens),
     };
     Ok(Json(response).into_response())
 }
@@ -1411,13 +1434,13 @@ async fn chat_once(
     let permit = acquire_inference_permit(&state).await?;
     let generate_runtime = runtime.clone();
     let scheduler = state.scheduler.clone();
-    let (text, completion_tokens) = task::spawn_blocking(move || {
+    let (text, completion_tokens, cached_tokens) = task::spawn_blocking(move || {
         let _permit = permit;
         let mut session = generate_runtime.new_session();
         let mut text = String::new();
         session
             .generate_stream_scheduled(&generate, &scheduler, |piece| text.push_str(piece))
-            .map(|generated| (text, generated))
+            .map(|generated| (text, generated, session.cached_prefix_tokens()))
     })
     .await
     .map_err(internal_error)?
@@ -1449,11 +1472,7 @@ async fn chat_once(
             },
             finish_reason,
         }],
-        usage: UsageInfo {
-            prompt_tokens,
-            completion_tokens,
-            total_tokens: prompt_tokens + completion_tokens,
-        },
+        usage: UsageInfo::new(prompt_tokens, completion_tokens, cached_tokens),
     };
     Ok(Json(response).into_response())
 }
@@ -1536,6 +1555,7 @@ async fn completion_stream(
                     &model_name,
                     prompt_tokens,
                     completion_tokens,
+                    session.cached_prefix_tokens(),
                 ) {
                     let _ = tx.blocking_send(Ok(Event::default().data(payload.to_string())));
                 }
@@ -1666,6 +1686,7 @@ async fn chat_stream(
                     &model_name,
                     prompt_tokens,
                     completion_tokens,
+                    session.cached_prefix_tokens(),
                 ) {
                     let _ = tx.blocking_send(Ok(Event::default().data(payload.to_string())));
                 }
@@ -2519,7 +2540,7 @@ mod tests {
     #[test]
     fn final_stream_usage_is_measured_and_overflow_safe() {
         let usage =
-            text_stream_usage_payload("response", "chat.completion.chunk", 1, "fixture", 7, 3)
+            text_stream_usage_payload("response", "chat.completion.chunk", 1, "fixture", 7, 3, 0)
                 .unwrap();
         assert_eq!(usage["choices"], serde_json::json!([]));
         assert_eq!(usage["usage"]["prompt_tokens"], 7);
@@ -2531,7 +2552,8 @@ mod tests {
             1,
             "fixture",
             usize::MAX,
-            1
+            1,
+            0
         )
         .is_none());
     }
@@ -2597,6 +2619,23 @@ mod tests {
     }
 
     #[test]
+    fn usage_reports_prompt_tokens_details_only_when_prefix_cache_hits() {
+        let cold = serde_json::to_value(UsageInfo::new(100, 20, 0)).unwrap();
+        assert!(cold.get("prompt_tokens_details").is_none());
+        let warm = serde_json::to_value(UsageInfo::new(100, 20, 64)).unwrap();
+        assert_eq!(warm["prompt_tokens_details"]["cached_tokens"], 64);
+        let stream_warm =
+            text_stream_usage_payload("id", "chat.completion.chunk", 1, "m", 100, 20, 64).unwrap();
+        assert_eq!(
+            stream_warm["usage"]["prompt_tokens_details"]["cached_tokens"],
+            64
+        );
+        let stream_cold =
+            text_stream_usage_payload("id", "chat.completion.chunk", 1, "m", 100, 20, 0).unwrap();
+        assert!(stream_cold["usage"].get("prompt_tokens_details").is_none());
+    }
+
+    #[test]
     fn omitted_runtime_modality_remains_text() {
         assert_eq!(parse_runtime_modality(None).unwrap(), "text");
         assert_eq!(parse_runtime_modality(Some("text")).unwrap(), "text");
@@ -2615,11 +2654,7 @@ mod tests {
 
     #[test]
     fn openai_response_schema_snapshots_exclude_runtime_acceleration_metadata() {
-        let usage = || UsageInfo {
-            prompt_tokens: 3,
-            completion_tokens: 2,
-            total_tokens: 5,
-        };
+        let usage = || UsageInfo::new(3, 2, 0);
         let completion = serde_json::to_value(CompletionResponse {
             id: "cmpl-test".to_string(),
             object: "text_completion",

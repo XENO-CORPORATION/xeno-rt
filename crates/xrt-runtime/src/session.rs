@@ -104,6 +104,7 @@ pub struct Session {
     tokens: Vec<u32>,
     ngram_speculation_enabled: bool,
     speculative_stats: SpeculativeDecodeStats,
+    cached_prefix_tokens: usize,
 }
 
 impl Session {
@@ -130,6 +131,7 @@ impl Session {
             tokens: Vec::new(),
             ngram_speculation_enabled: ngram_speculation_enabled_from_env(),
             speculative_stats: SpeculativeDecodeStats::default(),
+            cached_prefix_tokens: 0,
         }
     }
 
@@ -149,6 +151,11 @@ impl Session {
         self.backend_session_mut().clear();
         self.tokens.clear();
         self.speculative_stats = SpeculativeDecodeStats::default();
+        self.cached_prefix_tokens = 0;
+    }
+
+    pub fn cached_prefix_tokens(&self) -> usize {
+        self.cached_prefix_tokens
     }
 
     pub fn speculative_decode_stats(&self) -> SpeculativeDecodeStats {
@@ -342,12 +349,14 @@ impl Session {
         })
         .flatten();
         let mut prefix_hit = false;
+        self.cached_prefix_tokens = 0;
         if let Some(prefix_request) = prefix_request.as_ref() {
             if let Some(snapshot) = runtime.prefix_cache().lookup(prefix_request) {
                 match self.backend_session_mut().attach_prefix_snapshot(&snapshot) {
                     Ok(attached_len) if attached_len == prefix_request.prefix_len() => {
                         self.tokens
                             .extend_from_slice(&prompt_tokens[..attached_len]);
+                        self.cached_prefix_tokens = attached_len;
                         prefix_hit = true;
                     }
                     Ok(attached_len) => tracing::warn!(
