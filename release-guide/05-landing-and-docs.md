@@ -199,7 +199,7 @@ The canonical procedure is **PRODUCT-LANDING-SPEC.md §8.2** (content flow). CI 
 # from xeno-platform, on branch landing-redesign-v3
 npm run build                      # vite + prerender — MUST be clean first
 git add <changed files> && git commit -m "…"
-git archive --format=tar HEAD <files> | ssh xeno-platform-001 \
+git archive --format=tar HEAD <files> | ssh <xeno-platform-host> \
   "cd /mnt/projects/xeno-platform && sudo tar xf - --overwrite \
    && find <text files> -exec sudo sed -i 's/\r$//' {} +  \  # normalize CRLF; NEVER sed binaries
    && sudo docker compose build frontend && sudo docker compose up -d frontend"
@@ -222,7 +222,7 @@ edge --headless --window-size=1600,1000 --virtual-time-budget=10000 \
 
 Check the hero, scroll, confirm the download/launch CTA, toggle Shift+T through accents, and open `/docs/<slug>`.
 
-**Infra facts (fixed):** host `xeno-platform-001`; box path `/mnt/projects/xeno-platform`; compose service `frontend` → container `xenostudio-frontend`; the frontend is a two-stage build (`Dockerfile.frontend`: `npm ci --legacy-peer-deps` → `npm run build` → nginx serving `/usr/share/nginx/html`), published on host loopback `127.0.0.1:4040:80` behind the host nginx for `xenostudio.ai`.
+**Infra facts (fixed):** host `<xeno-platform-host>`; box path `/mnt/projects/xeno-platform`; compose service `frontend` → container `xenostudio-frontend`; the frontend is a two-stage build (`Dockerfile.frontend`: `npm ci --legacy-peer-deps` → `npm run build` → nginx serving `/usr/share/nginx/html`), published on host loopback `127.0.0.1:4040:80` behind the host nginx for `xenostudio.ai`.
 
 ---
 

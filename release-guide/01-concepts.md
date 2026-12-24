@@ -65,12 +65,12 @@ edit  src/lib/productCatalog.ts / src/content/products/<slug>.ts / src/content/d
    │
    ▼  npm run build   (vite build → dist, then prerender-products.mjs → static <head> per route + sitemap.xml)
    │
-   ▼  deploy to xeno-platform-001  (docker compose build frontend && up -d frontend  → xenostudio-frontend)
+   ▼  deploy to <xeno-platform-host>  (docker compose build frontend && up -d frontend  → xenostudio-frontend)
    │
    ▼  live on xenostudio.ai
 ```
 
-The full build + on-box deploy procedure (the `git archive … | ssh xeno-platform-001` transfer into `/mnt/projects/xeno-platform`, the CRLF-normalize-text-files-only rule, `sudo docker compose build frontend && up -d frontend`, and verification) is the subject of the **deploy chapter** of this guide; the canonical source is `PRODUCT-LANDING-SPEC.md` §8–§9 in `xeno-platform`.
+The full build + on-box deploy procedure (the `git archive … | ssh <xeno-platform-host>` transfer into `/mnt/projects/xeno-platform`, the CRLF-normalize-text-files-only rule, `sudo docker compose build frontend && up -d frontend`, and verification) is the subject of the **deploy chapter** of this guide; the canonical source is `PRODUCT-LANDING-SPEC.md` §8–§9 in `xeno-platform`.
 
 ### Why the split exists
 
@@ -131,6 +131,6 @@ All under `https://xenostudio.ai` unless noted. Note the site uses **singular `/
 
 - **`03-release-data.md`** — the R2 layout, the `releases.json` / `version.json` schemas, and the exact `scripts/xeno-release.mjs` (desktop) and `scripts/publish-cli-releases.mjs` (CLI) commands. This is **Flow A**.
 - **The landing & docs authoring chapter** — writing the `ProductContent` module, mockups, and the `ProductDocs` module. Canonical source: `PRODUCT-LANDING-SPEC.md` §0–§7 in `xeno-platform`.
-- **The deploy chapter** — `npm run build` (vite + prerender) and the on-box deploy to `xeno-platform-001` / `xenostudio-frontend`. This is **Flow B**. Canonical source: `PRODUCT-LANDING-SPEC.md` §8–§9.
+- **The deploy chapter** — `npm run build` (vite + prerender) and the on-box deploy to `<xeno-platform-host>` / `xenostudio-frontend`. This is **Flow B**. Canonical source: `PRODUCT-LANDING-SPEC.md` §8–§9.
 
 Canonical specs (all in `xeno-platform`, not necessarily present in a product repo): `PRODUCT-PAGES-SPEC.md` (release data + JSON contracts), `RELEASE-TO-WEBSITE.md` (release operator how-to), `PRODUCT-LANDING-SPEC.md` (content, prerender, deploy). If a detail isn't in this guide, confirm it there rather than guessing.

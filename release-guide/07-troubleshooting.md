@@ -2,7 +2,7 @@
 
 Purpose: symptom → cause → fix for the failures you will actually hit when publishing a XENO product to R2 and deploying the website, plus the hard guardrails that must never be violated.
 
-This file is portable — it is copied into every XENO product repo. Product-specific values appear as placeholders (`<slug>`, `<app>`, `<version>`); fixed infrastructure values are written out in full (bucket `xeno-hub-releases`, `updates.xenostudio.ai`, `xenostudio.ai`, host `xeno-platform-001`, box path `/mnt/projects/xeno-platform`, container `xenostudio-frontend`). Cross-references point at sibling chapters (e.g. see `03-release-data.md` for the `releases.json` / `version.json` schemas).
+This file is portable — it is copied into every XENO product repo. Product-specific values appear as placeholders (`<slug>`, `<app>`, `<version>`); fixed infrastructure values are written out in full (bucket `xeno-hub-releases`, `updates.xenostudio.ai`, `xenostudio.ai`, host `<xeno-platform-host>`, box path `/mnt/projects/xeno-platform`, container `xenostudio-frontend`). Cross-references point at sibling chapters (e.g. see `03-release-data.md` for the `releases.json` / `version.json` schemas).
 
 ---
 
@@ -48,7 +48,7 @@ Golden rule: **release data (`releases.json` + `version.json`) is read live from
 # from xeno-platform, on branch landing-redesign-v3
 npm run build                      # vite + prerender — MUST be clean first
 git add <changed files> && git commit -m "…"
-git archive --format=tar HEAD <files> | ssh xeno-platform-001 \
+git archive --format=tar HEAD <files> | ssh <xeno-platform-host> \
   "cd /mnt/projects/xeno-platform && sudo tar xf - --overwrite \
    && find <text files> -exec sudo sed -i 's/\r$//' {} +  \  # normalize CRLF; NEVER sed binaries
    && sudo docker compose build frontend && sudo docker compose up -d frontend"
@@ -106,7 +106,7 @@ Alternative: per `RELEASE-TO-WEBSITE.md` §3.A, a CLI release can also be publis
 **Fix — force a clean rebuild and swap the container:**
 
 ```bash
-ssh xeno-platform-001 "cd /mnt/projects/xeno-platform \
+ssh <xeno-platform-host> "cd /mnt/projects/xeno-platform \
   && sudo docker compose build --no-cache frontend \
   && sudo docker compose up -d frontend"
 ```
@@ -142,22 +142,22 @@ Still stale after a `--no-cache` build? Then the browser or an edge cache is hol
 
 **Symptom.** `https://xenostudio.ai` returns a Cloudflare error page (1033 "Argo Tunnel error", or a 52x origin-unreachable). Every product page is down at once — this is not slug-specific.
 
-**Cause.** Cloudflare cannot reach the origin. The most common reason is simply that **the VM (`xeno-platform-001`) is not running** (or its tunnel / the host nginx / the `xenostudio-frontend` container is down). This is an infrastructure/origin problem, not a content or feed problem — nothing you publish or deploy will help until the origin is back.
+**Cause.** Cloudflare cannot reach the origin. The most common reason is simply that **the VM (`<xeno-platform-host>`) is not running** (or its tunnel / the host nginx / the `xenostudio-frontend` container is down). This is an infrastructure/origin problem, not a content or feed problem — nothing you publish or deploy will help until the origin is back.
 
 **Fix — confirm the origin is up, from the outside in.**
 
 1. **Is the VM reachable at all?**
    ```bash
-   ssh xeno-platform-001 "echo ok"
+   ssh <xeno-platform-host> "echo ok"
    ```
    No response → the VM is down or unreachable. Bring the VM back up via your cloud/hypervisor console. This is the 1033 root cause in the majority of cases.
 2. **Is the frontend container running?**
    ```bash
-   ssh xeno-platform-001 "cd /mnt/projects/xeno-platform && sudo docker compose ps"
+   ssh <xeno-platform-host> "cd /mnt/projects/xeno-platform && sudo docker compose ps"
    ```
    If `xenostudio-frontend` (or `xenostudio-backend`) is not `Up`, start it:
    ```bash
-   ssh xeno-platform-001 "cd /mnt/projects/xeno-platform && sudo docker compose up -d frontend"
+   ssh <xeno-platform-host> "cd /mnt/projects/xeno-platform && sudo docker compose up -d frontend"
    ```
 3. **Re-verify** from outside once the container reports healthy:
    ```bash
@@ -236,6 +236,6 @@ Remember: **a release is not complete until the R2 feed is updated.** For deskto
 | Landing copy / hero / mockup wrong | Landing content (compiled) | Edit module → `npm run build` → deploy (§1) | **Yes** |
 | Docs page missing / wrong | Docs (compiled) | Edit module → `npm run build` → deploy (§1) | **Yes** |
 | Deployed but page still old (§3) | Build cache / stale dist | `docker compose build --no-cache frontend` → `up -d frontend` | **Yes** (rebuild) |
-| Whole site returns Cloudflare error (§5) | Origin / VM down | Bring `xeno-platform-001` + `xenostudio-frontend` back up | n/a |
+| Whole site returns Cloudflare error (§5) | Origin / VM down | Bring `<xeno-platform-host>` + `xenostudio-frontend` back up | n/a |
 
 When a symptom isn't listed here and you resolve it, append it to this file (symptom → cause → fix) so the next agent doesn't rediscover it.

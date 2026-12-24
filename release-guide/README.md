@@ -35,7 +35,7 @@ The **fixed infrastructure values are real** and never change between products �
 | Public update domain | `https://updates.xenostudio.ai` |
 | Per-product R2 root | `apps/<slug>/` |
 | Website (singular) | `https://xenostudio.ai/product/<slug>` |
-| Deploy host | `xeno-platform-001` (`ssh xeno-platform-001`) |
+| Deploy host | `<xeno-platform-host>` (`ssh <xeno-platform-host>`) |
 | Repo path on the box | `/mnt/projects/xeno-platform` |
 | Frontend container | `xenostudio-frontend` (compose service `frontend`) |
 | Publishers | `scripts/xeno-release.mjs`, `scripts/publish-cli-releases.mjs`, `scripts/seed-releases.mjs` (all run from the **`xeno-platform`** repo) |
@@ -51,9 +51,9 @@ Read top to bottom. Each file assumes you have read the ones above it.
 | # | File | What it covers |
 |---|------|----------------|
 | 1 | `01-concepts.md` | The mental model: a product = **four layers** (identity, release data, landing content, docs) joined by one `<slug>`; which layers are read **live** vs which need a platform **deploy**; the four URLs a product owns. |
-| 2 | `02-cloudflare-r2.md` | The **R2 / CDN** contract **and prerequisites**: the `xeno-hub-releases` bucket, the `r2:` rclone remote (check: `rclone listremotes`), the public `https://updates.xenostudio.ai` domain, the `apps/<slug>/` layout, the `Cache-Control` model, and the access + tooling to have ready first (`rclone` `r2:` remote, `ssh xeno-platform-001`, working from the `xeno-platform` repo, Node). |
+| 2 | `02-cloudflare-r2.md` | The **R2 / CDN** contract **and prerequisites**: the `xeno-hub-releases` bucket, the `r2:` rclone remote (check: `rclone listremotes`), the public `https://updates.xenostudio.ai` domain, the `apps/<slug>/` layout, the `Cache-Control` model, and the access + tooling to have ready first (`rclone` `r2:` remote, `ssh <xeno-platform-host>`, working from the `xeno-platform` repo, Node). |
 | 3 | `03-release-data.md` | The **data contract** on R2 **and both publish paths**: `releases.json` (canonical full history) + `version.json` (derived latest-stable pointer), the `Release`/`ReleaseAsset` schema, how `latest` is computed — plus how to publish a **downloadable/installer** product with `node scripts/xeno-release.mjs publish` (**§6.1**) and an **npm/CLI** product with `node scripts/publish-cli-releases.mjs` (**§6.2**), and the one-off `seed-releases.mjs` bootstrap for a brand-new feed. **Both the desktop and CLI publish paths live in this file.** |
-| 4 | `04-build-and-deploy.md` | Building and shipping the **platform site**: `npm run build` (vite + prerender, **must be clean**) then the on-box deploy to `xeno-platform-001` — `git archive … \| ssh …` into `/mnt/projects/xeno-platform`, CRLF normalization on **text files only** (never on `.webp`/binaries), `sudo docker compose build frontend && … up -d frontend`, build-before-swap, `:rollback` images. |
+| 4 | `04-build-and-deploy.md` | Building and shipping the **platform site**: `npm run build` (vite + prerender, **must be clean**) then the on-box deploy to `<xeno-platform-host>` — `git archive … \| ssh …` into `/mnt/projects/xeno-platform`, CRLF normalization on **text files only** (never on `.webp`/binaries), `sudo docker compose build frontend && … up -d frontend`, build-before-swap, `:rollback` images. |
 | 5 | `05-landing-and-docs.md` | Authoring/updating **landing content + docs** (the typed module → registry → dispatcher pattern), the mockup registry, and the markdown-in-`.ts` **backtick-escaping gotcha**. These changes are compiled + prerendered, so they ship via the `04-build-and-deploy.md` flow. |
 | 6 | `06-release-runbook.md` | The **end-to-end runbook**: step-by-step for each release type (installer, CLI, content), tying together the publish path and — where relevant — the build + deploy, with the verification `curl`s (the feed, the `/product/<slug>/download/<os>` 302, the landing 200) and headless-Edge screenshots. |
 | 7 | `07-troubleshooting.md` | **Troubleshooting + guardrails**: common failures and fixes (feed not updating, 404 on the download deep-link, stale cached `dist`), rollback (`:rollback` images / build-before-swap), and the release rules (one `<slug>` everywhere, semver no leading `v`, always publish **both** JSON files, never overwrite an existing installer, exactly one stable entry is `latest`). |
@@ -154,7 +154,7 @@ curl -sI "https://xenostudio.ai/product/<slug>/download/win"    # expect 302
 # ── CONTENT + DEPLOY — landing/docs edit (needs a rebuild; see 04-build-and-deploy.md) ──
 npm run build                                         # vite + prerender — MUST be clean first
 git add <files> && git commit -m "content(<slug>): …"
-git archive --format=tar HEAD <files> | ssh xeno-platform-001 \
+git archive --format=tar HEAD <files> | ssh <xeno-platform-host> \
   "cd /mnt/projects/xeno-platform && sudo tar xf - --overwrite \
    && sudo docker compose build frontend && sudo docker compose up -d frontend"
 curl -sI https://xenostudio.ai/product/<slug>         # expect 200

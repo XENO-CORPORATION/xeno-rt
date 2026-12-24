@@ -82,7 +82,7 @@ Fixed infrastructure values (do not substitute — these are the real ones):
 
 | Thing | Value |
 |---|---|
-| SSH host alias | `xeno-platform-001` |
+| SSH host alias | `<xeno-platform-host>` |
 | Box path (the `cd` target) | `/mnt/projects/xeno-platform` |
 | Compose service | `frontend` |
 | Container name | `xenostudio-frontend` |
@@ -113,7 +113,7 @@ git commit -m "…"
 The transfer streams the committed files over SSH, unpacks them on the box, normalizes line endings on **text files only**, then rebuilds and swaps the container:
 
 ```bash
-git archive --format=tar HEAD <files> | ssh xeno-platform-001 \
+git archive --format=tar HEAD <files> | ssh <xeno-platform-host> \
   "cd /mnt/projects/xeno-platform && sudo tar xf - --overwrite \
    && find <text files> -exec sudo sed -i 's/\r$//' {} +  \  # normalize CRLF; NEVER sed binaries
    && sudo docker compose build frontend && sudo docker compose up -d frontend"
