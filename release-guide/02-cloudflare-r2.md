@@ -182,7 +182,7 @@ Most tooling hardcodes the constants above, but two consumers accept env overrid
 
 ## Related infrastructure (context, not R2)
 
-Publishing to R2 does **not** require a website redeploy — the site fetches `releases.json` live at page load, so a new version/download appears with no platform deploy. Only *landing content* and *docs* changes require a rebuild + deploy of the `xenostudio-frontend` container on `xeno-platform-001` (repo path `/mnt/projects/xeno-platform`). That flow is separate from this file.
+Publishing to R2 does **not** require a website redeploy — the site fetches `releases.json` live at page load, so a new version/download appears with no platform deploy. Only *landing content* and *docs* changes require a rebuild + deploy of the `xenostudio-frontend` container on `<xeno-platform-host>` (repo path `/mnt/projects/xeno-platform`). That flow is separate from this file.
 
 ---
 

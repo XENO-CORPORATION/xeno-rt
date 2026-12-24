@@ -13,7 +13,7 @@ This runbook is **portable**: it is copied verbatim into every XENO product repo
 | `<slug>` | the product's catalog slug (also the `--app` value and the R2 folder). Extension overrides its folder via the catalog `r2` field. | `pixel`, `comms`, `agent-cli` |
 | `<app>` | same as `<slug>` — the value you pass to `--app` | `hub` |
 | `<version>` | semver, **no leading `v`** in the JSON feed | `0.6.4` |
-| `<host>` | the deploy SSH target | `xeno-platform-001` |
+| `<host>` | the deploy SSH target | `<xeno-platform-host>` |
 | `<box-path>` | the repo checkout on the box | `/mnt/projects/xeno-platform` |
 
 The fixed infrastructure values below are **real and identical everywhere** — do not templatize them:
@@ -22,7 +22,7 @@ The fixed infrastructure values below are **real and identical everywhere** — 
 - rclone remote: `r2:` → `r2:xeno-hub-releases`
 - Public read domain: `https://updates.xenostudio.ai`
 - Website: `https://xenostudio.ai` (product page is **singular** `/product/<slug>`)
-- Deploy box: `xeno-platform-001`, path `/mnt/projects/xeno-platform`, frontend container `xenostudio-frontend`
+- Deploy box: `<xeno-platform-host>`, path `/mnt/projects/xeno-platform`, frontend container `xenostudio-frontend`
 
 ### Where each command runs
 
@@ -54,7 +54,7 @@ That split is exactly the two tracks:
   rclone listremotes        # you should see: r2:
   ```
 - A **`xeno-platform` checkout** with `npm ci` (or `npm ci --legacy-peer-deps`) already run, so `scripts/*.mjs` and `npm run build` work.
-- **Track B only:** SSH access to `<host>` (`ssh xeno-platform-001`) and `sudo` docker rights on the box.
+- **Track B only:** SSH access to `<host>` (`ssh <xeno-platform-host>`) and `sudo` docker rights on the box.
 
 ### THE MANDATORY RULE
 
@@ -245,7 +245,7 @@ The org's CI Actions billing is down, so the content deploy is currently **manua
 # from xeno-platform, on branch landing-redesign-v3
 npm run build                      # vite + prerender — MUST be clean first
 git add <changed files> && git commit -m "…"
-git archive --format=tar HEAD <files> | ssh xeno-platform-001 \
+git archive --format=tar HEAD <files> | ssh <xeno-platform-host> \
   "cd /mnt/projects/xeno-platform && sudo tar xf - --overwrite \
    && find <text files> -exec sudo sed -i 's/\r$//' {} +  \  # normalize CRLF; NEVER sed binaries
    && sudo docker compose build frontend && sudo docker compose up -d frontend"
@@ -308,7 +308,7 @@ A release is complete only when **every** applicable box is checked.
 - [ ] Content module(s) authored and registered in the correct `index.ts` (landing and/or docs).
 - [ ] `npm run build` is **clean** (vite + prerender); doc pages present under `dist/docs/<slug>/`.
 - [ ] Committed with a Conventional-Commits message + `Co-Authored-By:` trailer.
-- [ ] Deployed on-box (`git archive … | ssh xeno-platform-001 … sudo docker compose build frontend && … up -d frontend`); CRLF normalized on text files only.
+- [ ] Deployed on-box (`git archive … | ssh <xeno-platform-host> … sudo docker compose build frontend && … up -d frontend`); CRLF normalized on text files only.
 - [ ] `curl -sI https://xenostudio.ai/product/<slug>` returns **200**.
 - [ ] Headless screenshot verified (hero, scroll, CTA, accents; `/docs/<slug>` if docs shipped).
 
